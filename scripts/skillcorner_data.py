@@ -36,8 +36,9 @@ def connect_skillcorner(*, use_token=False):
 
 
 class SkillCornerHTTPError(RuntimeError):
-    def __init__(self, status_code, path):
+    def __init__(self, status_code, path, *, file_unavailable=False):
         self.status_code = status_code
+        self.file_unavailable = file_unavailable or status_code in {403, 404}
         super().__init__(f"SkillCorner returned HTTP {status_code} for {path}.")
 
 
@@ -85,11 +86,25 @@ def _get(client, endpoint, *, stream=False, file_download=False, **params):
             response = _send_file_request(client, request, stream=stream)
         else:
             response = client.send(request, stream=stream, follow_redirects=False)
+        if not response.is_success:
+            with closing(response):
+                detail = b""
+                if (
+                    file_download
+                    and response.status_code == 400
+                    and response.url.netloc == url.netloc
+                ):
+                    detail = response.read()
+            raise SkillCornerHTTPError(
+                response.status_code,
+                url.path,
+                file_unavailable=(
+                    b"Data cannot be generated for match " in detail
+                    or b"Data does not meet the quality standard required for usage." in detail
+                ),
+            )
     except httpx.RequestError as error:
         raise RuntimeError(f"SkillCorner request failed for {url.path} ({type(error).__name__}).") from None
-    if not response.is_success:
-        response.close()
-        raise SkillCornerHTTPError(response.status_code, url.path)
     return response
 
 
@@ -166,7 +181,7 @@ def match_file_available(client, match_id, dataset, *, data_version=3):
         with closing(_get_match_file(client, match_id, dataset, data_version, stream=True)) as response:
             return response.status_code != 204
     except SkillCornerHTTPError as error:
-        if error.status_code in {403, 404}:
+        if error.file_unavailable:
             return False
         raise
 

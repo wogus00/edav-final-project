@@ -14,7 +14,7 @@ from skillcorner_data import (
 )
 
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data"
 SETTINGS = {
     "SKILLCORNER_API_TOKEN", "SKILLCORNER_USERNAME", "SKILLCORNER_PASSWORD",
@@ -84,7 +84,7 @@ def main():
                 try:
                     path = save_match_file(client, match_id, dataset, folder / filename)
                 except SkillCornerHTTPError as error:
-                    if error.status_code not in {403, 404}:
+                    if not error.file_unavailable:
                         raise
                     print(f"  {dataset} unavailable (HTTP {error.status_code}).")
                 else:
