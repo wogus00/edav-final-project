@@ -1,4 +1,16 @@
-/.env
+# Local credentials and private match files
+.env
+.env.*
+!.env.example
 /data/
+
+# Python environments and caches
+/.venv/
 __pycache__/
+*.py[cod]
+
+# Local exports and system files
 /outputs/
+/presentation/
+/pressure/*.zip
+.DS_Store

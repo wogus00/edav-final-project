@@ -1,0 +1,7 @@
+# Plot the included tables
+matplotlib>=3.6
+pandas
+
+# Download and summarize match data
+httpx
+scipy

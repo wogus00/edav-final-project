@@ -1,4 +1,4 @@
-"""Download the CSAS match data for local exploration."""
+"""Download the SkillCorner player possessions used in the pressure analysis."""
 
 import argparse
 import os
@@ -23,7 +23,7 @@ SETTINGS = {
 
 
 def load_local_settings(path):
-    """Read the literal KEY=value entries used by .env.example."""
+    """Read KEY=value settings without overriding the environment."""
     if not path.is_file():
         return
     for line in path.read_text(encoding="utf-8-sig").splitlines():
@@ -41,11 +41,14 @@ def main():
     parser.add_argument("--list-editions", action="store_true", help="Show accessible edition IDs.")
     parser.add_argument("--league", choices=("nwsl", "fawsl"), default="nwsl")
     parser.add_argument("--limit", type=int, help="Download at most this many matches.")
+    parser.add_argument("--all-files", action="store_true",
+                        help="Also retrieve metadata, tracking and all other event tables.")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive.")
 
     load_local_settings(PROJECT_DIR / ".env")
+    os.environ.setdefault("NWSL_EDITION_ID", "1093")
     use_token = bool(os.getenv("SKILLCORNER_API_TOKEN"))
     if not use_token and not all(
         os.getenv(key) for key in ("SKILLCORNER_USERNAME", "SKILLCORNER_PASSWORD")
@@ -72,14 +75,16 @@ def main():
             print(f"{league_name} edition {edition}: no matches listed.")
             return
         match_ids = matches["id"].drop_duplicates().tolist()[:args.limit]
-        for index, match_id in enumerate(match_ids, start=1):
-            folder = DATA_DIR / args.league / str(edition) / str(int(match_id))
-            print(f"{league_name} match {match_id} ({index}/{len(match_ids)})", flush=True)
+        files = {"player_possessions": "player_possessions.csv"}
+        if args.all_files:
             files = {
                 "metadata": "match.json",
                 "tracking": "tracking.jsonl",
                 **{table: f"{table}.csv" for table in EVENT_TABLES},
             }
+        for index, match_id in enumerate(match_ids, start=1):
+            folder = DATA_DIR / args.league / str(edition) / str(int(match_id))
+            print(f"{league_name} match {match_id} ({index}/{len(match_ids)})", flush=True)
             for dataset, filename in files.items():
                 try:
                     path = save_match_file(client, match_id, dataset, folder / filename)
